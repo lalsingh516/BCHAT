@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LinkUp Chat</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Tone.js for Ringtones -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #00A878;
+            --primary-dark: #008f66;
+            --background-color: #121212;
+            --container-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --bubble-bg-me: #00A878;
+            --bubble-text-me: #121212;
+            --bubble-bg-other: #2c2c2c;
+            --bubble-text-other: #e0e0e0;
+            --danger: #e74c3c;
+            --nav-height: 60px;
+        }
+
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Poppins', sans-serif;
+            background-color: #000;
+            color: var(--text-color);
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+        }
+
+        /* Mobile Container Simulation */
+        #app-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            max-height: 850px;
+            background-color: var(--container-bg);
+            position: relative;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* Utilities */
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .center { align-items: center; justify-content: center; }
+        .scroll-y { overflow-y: auto; scrollbar-width: none; }
+        .scroll-y::-webkit-scrollbar { display: none; }
+        
+        button { cursor: pointer; border: none; font-family: inherit; }
+        input { border: none; font-family: inherit; }
+
+        /* Auth & Profile Screens */
+        .auth-screen {
+            padding: 2rem; text-align: center;
+            height: 100%; display: flex; flex-direction: column; justify-content: center;
+        }
+        .logo { font-size: 2rem; color: var(--primary-color); font-weight: 700; margin-bottom: 2rem; }
+        .input-group { margin-bottom: 1rem; text-align: left; }
+        .input-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .auth-input {
+            width: 100%; padding: 12px; border-radius: 8px;
+            background: #2c2c2c; color: #fff;
+        }
+        .btn-primary {
+            width: 100%; padding: 14px; border-radius: 8px;
+            background: var(--primary-color); color: #fff; font-weight: 600;
+            margin-top: 1rem;
+        }
+        .link-text { margin-top: 1rem; font-size: 0.9rem; color: var(--primary-color); cursor: pointer; }
+
+        /* Main Headers & Nav */
+        header {
+            height: 60px; padding: 0 1rem;
+            display: flex; align-items: center; justify-content: space-between;
+            background: #252525; border-bottom: 1px solid #333;
+            z-index: 10;
+        }
+        .header-title { font-weight: 600; font-size: 1.1rem; }
+        
+        nav.bottom-nav {
+            height: var(--nav-height);
+            background: #252525; border-top: 1px solid #333;
+            display: flex; justify-content: space-around; align-items: center;
+            flex-shrink: 0;
+        }
+        .nav-item {
+            color: var(--text-muted); font-size: 1.5rem;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-badge {
+            position: absolute; top: -5px; right: -5px;
+            background: var(--danger); font-size: 0.6rem;
+            width: 16px; height: 16px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; color: white;
+        }
+
+        /* Lists (Contacts, Requests) */
+        .list-container { flex: 1; overflow-y: auto; padding: 1rem 0; }
+        .list-item {
+            padding: 0.8rem 1rem; display: flex; align-items: center;
+            border-bottom: 1px solid #2c2c2c; cursor: pointer;
+        }
+        .avatar {
+            width: 45px; height: 45px; border-radius: 50%;
+            margin-right: 12px; object-fit: cover;
+        }
+        .item-info { flex: 1; }
+        .item-name { font-weight: 500; font-size: 1rem; }
+        .item-sub { font-size: 0.8rem; color: var(--text-muted); }
+        .online-dot {
+            width: 10px; height: 10px; background: var(--primary-color);
+            border-radius: 50%; border: 2px solid var(--container-bg);
+            position: absolute; bottom: 0; right: 0;
+        }
+        .avatar-wrapper { position: relative; width: 45px; height: 45px; margin-right: 12px; }
+
+        /* Chat Room */
+        #chat-view {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--container-bg); z-index: 20;
+            display: flex; flex-direction: column;
+            transform: translateX(100%); transition: transform 0.3s ease;
+        }
+        #chat-view.active { transform: translateX(0); }
+        
+        .messages-area {
+            flex: 1; padding: 1rem; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .message {
+            max-width: 75%; padding: 10px 14px; border-radius: 18px;
+            font-size: 0.9rem; position: relative; word-wrap: break-word;
+        }
+        .msg-me {
+            align-self: flex-end; background: var(--bubble-bg-me);
+            color: var(--bubble-text-me); border-bottom-right-radius: 2px;
+        }
+        .msg-other {
+            align-self: flex-start; background: var(--bubble-bg-other);
+            color: var(--bubble-text-other); border-bottom-left-radius: 2px;
+        }
+        .typing-indicator {
+            font-size: 0.75rem; color: var(--text-muted); margin-left: 1rem;
+            margin-bottom: 5px; height: 15px;
+        }
+
+        .chat-input-area {
+            padding: 10px; background: #252525; display: flex; align-items: center; gap: 10px;
+        }
+        #msg-input {
+            flex: 1; background: #333; color: white;
+            padding: 10px; border-radius: 20px;
+        }
+        .icon-btn {
+            background: transparent; color: var(--primary-color);
+            font-size: 1.5rem; display: flex; align-items: center;
+        }
+
+        /* Call Screen */
+        #call-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 50;
+            display: flex; flex-direction: column;
+        }
+        .video-container { position: relative; flex: 1; width: 100%; overflow: hidden; }
+        #remote-video { width: 100%; height: 100%; object-fit: cover; }
+        #local-video {
+            position: absolute; bottom: 100px; right: 20px;
+            width: 100px; height: 150px; background: #333;
+            border-radius: 10px; object-fit: cover;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5); cursor: move;
+        }
+        .call-controls {
+            height: 80px; background: rgba(0,0,0,0.8);
+            display: flex; justify-content: center; align-items: center; gap: 2rem;
+            position: absolute; bottom: 0; width: 100%;
+        }
+        .ctrl-btn {
+            width: 50px; height: 50px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; color: white;
+        }
+        .bg-red { background: var(--danger); }
+        .bg-grey { background: #444; }
+
+        /* Simple Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 40;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .modal-card {
+            background: var(--container-bg); width: 90%; max-width: 350px;
+            padding: 1.5rem; border-radius: 12px; text-align: center;
+        }
+        
+        /* Incoming Call Popup */
+        #incoming-call-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 45;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .caller-dp-lg { width: 100px; height: 100px; border-radius: 50%; margin-bottom: 1rem; animation: pulse 1.5s infinite; }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 168, 120, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(0, 168, 120, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 168, 120, 0); }
+        }
+
+        /* Side Menu */
+        #side-menu {
+            position: absolute; top: 0; left: 0; width: 70%; height: 100%;
+            background: #252525; z-index: 30;
+            transform: translateX(-100%); transition: transform 0.3s;
+            padding: 2rem 1rem; border-right: 1px solid #333;
+        }
+        #side-menu.open { transform: translateX(0); }
+        .side-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.5); z-index: 29;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    
+    <!-- 1. AUTHENTICATION SECTION -->
+    <section id="auth-view" class="auth-screen">
+        <div class="logo">LinkUp <i class="ph-fill ph-chat-circle-dots"></i></div>
+        
+        <!-- Login Form -->
+        <div id="login-form">
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" id="login-email" class="auth-input" placeholder="you@example.com">
+            </div>
+            <div class="input-group">
+                <label>Password</label>
+                <input type="password" id="login-pass" class="auth-input" placeholder="••••••">
+            </div>
+            <button id="btn-login" class="btn-primary">Log In</button>
+            <div class="link-text" id="goto-signup">New here? Create Account</div>
+        </div>
+
+        <!-- Signup Form -->
+        <div id="signup-form" class="hidden">
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" id="signup-email" class="auth-input" placeholder="you@example.com">
+            </div>
+            <div class="input-group">
+                <label>Password</label>
+                <input type="password" id="signup-pass" class="auth-input" placeholder="••••••">
+            </div>
+            <button id="btn-signup" class="btn-primary">Sign Up</button>
+            <div class="link-text" id="goto-login">Have an account? Log In</div>
+        </div>
+    </section>
+
+    <!-- 2. PROFILE SETUP -->
+    <section id="profile-setup-view" class="auth-screen hidden">
+        <div class="logo">Setup Profile</div>
+        <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:1rem;">Create your identity.</p>
+        
+        <div class="input-group">
+            <label>Display Name (Max 20)</label>
+            <input type="text" id="setup-name" class="auth-input" maxlength="20" placeholder="e.g. Alex">
+        </div>
+        
+        <div class="input-group">
+            <label>Emoji Avatar (Max 2 chars)</label>
+            <div style="display:flex; gap:10px;">
+                <input type="text" id="setup-emoji" class="auth-input" maxlength="2" style="width:60px; text-align:center; font-size:1.5rem;" placeholder="😎">
+                <div style="flex:1; display:flex; align-items:center; font-size:0.8rem; color:var(--text-muted);">
+                    This will be your profile picture.
+                </div>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Bio (Max 100)</label>
+            <input type="text" id="setup-bio" class="auth-input" maxlength="100" placeholder="Available">
+        </div>
+
+        <button id="btn-save-profile" class="btn-primary">Start Chatting</button>
+    </section>
+
+    <!-- 3. MAIN APP SECTION -->
+    <section id="main-view" class="hidden" style="height:100%; display:flex; flex-direction:column;">
+        <header>
+            <button class="icon-btn" id="btn-menu"><i class="ph ph-list"></i></button>
+            <div class="header-title">LinkUp</div>
+            <button class="icon-btn" id="btn-add-friend"><i class="ph ph-user-plus"></i></button>
+        </header>
+
+        <div id="tabs-content" style="flex:1; overflow:hidden; position:relative;">
+            <!-- Chats Tab -->
+            <div id="tab-chats" class="list-container">
+                <!-- Chat list populated by JS -->
+                <div class="center" style="height:100%; color:var(--text-muted);">Loading chats...</div>
+            </div>
+
+            <!-- Requests Tab -->
+            <div id="tab-requests" class="list-container hidden">
+                 <!-- Requests populated by JS -->
+                 <div class="center" style="height:100%; color:var(--text-muted);">No pending requests.</div>
+            </div>
+
+             <!-- Calls Tab -->
+             <div id="tab-calls" class="list-container hidden">
+                <!-- Logs populated by JS -->
+                <div class="center" style="height:100%; color:var(--text-muted);">No recent calls.</div>
+           </div>
+        </div>
+
+        <nav class="bottom-nav">
+            <div class="nav-item active" data-target="tab-chats">
+                <i class="ph ph-chat-circle-text"></i>
+            </div>
+            <div class="nav-item" data-target="tab-requests">
+                <div style="position:relative;">
+                    <i class="ph ph-users"></i>
+                    <div id="req-badge" class="nav-badge hidden">0</div>
+                </div>
+            </div>
+            <div class="nav-item" data-target="tab-calls">
+                <i class="ph ph-phone"></i>
+            </div>
+        </nav>
+    </section>
+
+    <!-- 4. CHAT ROOM VIEW -->
+    <div id="chat-view">
+        <header>
+            <button class="icon-btn" id="btn-back-chat"><i class="ph ph-caret-left"></i></button>
+            <div style="flex:1; display:flex; align-items:center; margin-left:10px;">
+                <img id="chat-header-img" src="" class="avatar" style="width:35px; height:35px;">
+                <div>
+                    <div id="chat-header-name" class="item-name" style="font-size:0.9rem;">User</div>
+                    <div id="chat-header-status" style="font-size:0.7rem; color:var(--text-muted);">Offline</div>
+                </div>
+            </div>
+            <button class="icon-btn" id="btn-video-call"><i class="ph ph-video-camera"></i></button>
+            <button class="icon-btn" id="btn-voice-call" style="margin-left:10px;"><i class="ph ph-phone"></i></button>
+            <button class="icon-btn" id="btn-clear-chat" style="margin-left:10px; font-size:1.2rem;"><i class="ph ph-trash"></i></button>
+        </header>
+
+        <div id="chat-messages" class="messages-area"></div>
+        <div id="typing-indicator" class="typing-indicator"></div>
+
+        <div class="chat-input-area">
+            <input type="text" id="msg-input" placeholder="Type a message...">
+            <button class="icon-btn" id="btn-send"><i class="ph-fill ph-paper-plane-right"></i></button>
+        </div>
+    </div>
+
+    <!-- 5. MODALS -->
+    
+    <!-- Side Menu -->
+    <div id="side-overlay" class="side-overlay hidden"></div>
+    <div id="side-menu">
+        <div class="center flex-col" style="margin-bottom:2rem;">
+            <img id="menu-dp" src="" class="avatar" style="width:80px; height:80px; margin-bottom:1rem;">
+            <h3 id="menu-name" style="margin:0;">User</h3>
+            <span id="menu-id" style="color:var(--primary-color); font-size:0.9rem;">@ar-xxxx</span>
+        </div>
+        <button id="btn-logout" class="btn-primary" style="background:#333; margin-top:auto;">Log Out</button>
+    </div>
+
+    <!-- Add Friend Modal -->
+    <div id="modal-add-friend" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>Add Contact</h3>
+            <p style="color:var(--text-muted); font-size:0.8rem;">Enter User ID (e.g. ar-1234)</p>
+            <input type="text" id="search-id-input" class="auth-input" placeholder="ar-xxxx" style="text-align:center; margin-bottom:1rem;">
+            <div style="display:flex; gap:10px;">
+                <button id="btn-cancel-search" class="btn-primary" style="background:#444;">Cancel</button>
+                <button id="btn-confirm-search" class="btn-primary">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Incoming Call Screen -->
+    <div id="incoming-call-screen" class="hidden">
+        <img id="incoming-dp" src="" class="caller-dp-lg">
+        <h2 id="incoming-name">User</h2>
+        <p id="incoming-type" style="color:var(--primary-color);">Incoming Video Call...</p>
+        <div style="display:flex; gap:30px; margin-top:2rem;">
+            <button id="btn-reject-call" class="ctrl-btn bg-red"><i class="ph-fill ph-phone-slash"></i></button>
+            <button id="btn-accept-call" class="ctrl-btn" style="background:var(--primary-color);"><i class="ph-fill ph-phone"></i></button>
+        </div>
+    </div>
+
+    <!-- Active Call Screen -->
+    <div id="call-modal" class="hidden">
+        <div class="video-container">
+            <video id="remote-video" autoplay playsinline></video>
+            <video id="local-video" autoplay playsinline muted></video>
+        </div>
+        <div class="call-controls">
+            <button id="btn-toggle-mic" class="ctrl-btn bg-grey"><i class="ph-fill ph-microphone"></i></button>
+            <button id="btn-end-call" class="ctrl-btn bg-red"><i class="ph-fill ph-phone-slash"></i></button>
+            <button id="btn-toggle-cam" class="ctrl-btn bg-grey"><i class="ph-fill ph-video-camera"></i></button>
+        </div>
+    </div>
+
+</div>
+
+<!-- JAVASCRIPT LOGIC -->
+<script type="module">
+    // --- 1. CONFIGURATION ---
+    // IMPORT FIREBASE MODULES
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+    import { getDatabase, ref, set, get, push, onValue, update, child, onDisconnect, serverTimestamp, query, orderByChild, equalTo, remove, onChildAdded } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+    // TODO: REPLACE THIS WITH YOUR FIREBASE CONFIG
+    const firebaseConfig = {
+  apiKey: "AIzaSyAs4kUnX7thErHFzcuijuAYlJQSzx9po5Q",
+  authDomain: "bchat-80d7f.firebaseapp.com",
+  databaseURL: "https://bchat-80d7f-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "bchat-80d7f",
+  storageBucket: "bchat-80d7f.firebasestorage.app",
+  messagingSenderId: "535430111230",
+  appId: "1:535430111230:web:7b9401175e04ed95126aaf"
+};
+
+    // INIT FIREBASE
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // --- 2. GLOBAL STATE & UTILS ---
+    let currentUser = null;
+    let currentChatId = null;
+    let currentChatUser = null;
+    let localStream = null;
+    let peerConnection = null;
+    let activeCallId = null;
+    let toneSynth = null;
+    let ringLoop = null;
+
+    const rtcConfig = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' }
+        ]
+    };
+
+    // Helper: Generate DP
+    function emojiToSVG(emoji) {
+        // Fallback if empty
+        if (!emoji) emoji = "👤";
+        const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+            <rect width="100%" height="100%" fill="black"/>
+            <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-size="50" fill="white">${emoji}</text>
+        </svg>`;
+        return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+    }
+
+    // Helper: Generate Unique ID
+    function generateUniqueId() {
+        const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+        let result = '';
+        for (let i = 0; i < 4; i++) result += chars[Math.floor(Math.random() * chars.length)];
+        return 'ar-' + result;
+    }
+
+    // Helper: UI Switching
+    function showView(viewId) {
+        document.querySelectorAll('section').forEach(el => el.classList.add('hidden'));
+        document.getElementById(viewId).classList.remove('hidden');
+    }
+
+    // --- 3. AUTHENTICATION LOGIC ---
+    const domAuth = {
+        loginForm: document.getElementById('login-form'),
+        signupForm: document.getElementById('signup-form'),
+        emailIn: document.getElementById('login-email'),
+        passIn: document.getElementById('login-pass'),
+        sEmailIn: document.getElementById('signup-email'),
+        sPassIn: document.getElementById('signup-pass'),
+        setupName: document.getElementById('setup-name'),
+        setupEmoji: document.getElementById('setup-emoji'),
+        setupBio: document.getElementById('setup-bio')
+    };
+
+    // Toggle Login/Signup
+    document.getElementById('goto-signup').onclick = () => { domAuth.loginForm.classList.add('hidden'); domAuth.signupForm.classList.remove('hidden'); };
+    document.getElementById('goto-login').onclick = () => { domAuth.signupForm.classList.add('hidden'); domAuth.loginForm.classList.remove('hidden'); };
+
+    // Sign Up
+    document.getElementById('btn-signup').onclick = async () => {
+        const email = domAuth.sEmailIn.value;
+        const pass = domAuth.sPassIn.value;
+        try {
+            await createUserWithEmailAndPassword(auth, email, pass);
+            // User created, AuthStateChanged handles navigation
+        } catch (e) { alert(e.message); }
+    };
+
+    // Log In
+    document.getElementById('btn-login').onclick = async () => {
+        const email = domAuth.emailIn.value;
+        const pass = domAuth.passIn.value;
+        try {
+            await signInWithEmailAndPassword(auth, email, pass);
+            // Init Tone context on user interaction
+            await Tone.start();
+        } catch (e) { alert(e.message); }
+    };
+
+    // Profile Setup
+    document.getElementById('btn-save-profile').onclick = async () => {
+        const name = domAuth.setupName.value.trim();
+        const emoji = domAuth.setupEmoji.value.trim();
+        const bio = domAuth.setupBio.value.trim();
+        if(!name) return alert("Name is required");
+
+        const uid = auth.currentUser.uid;
+        const uniqueId = generateUniqueId(); // Simple generation. In prod, check collisions.
+        const dpUrl = emojiToSVG(emoji);
+
+        const userProfile = {
+            uid: uid,
+            name: name,
+            bio: bio,
+            emoji: emoji,
+            dpUrl: dpUrl,
+            userId: uniqueId,
+            email: auth.currentUser.email
+        };
+
+        await set(ref(db, 'users/' + uid), userProfile);
+        showView('main-view');
+        initMainApp();
+    };
+
+    // Auth State Listener
+    onAuthStateChanged(auth, async (user) => {
+        if (user) {
+            currentUser = user;
+            // Check if profile exists
+            const snap = await get(ref(db, 'users/' + user.uid));
+            if (snap.exists()) {
+                // Setup Presence
+                const userStatusRef = ref(db, '/status/' + user.uid);
+                const isOfflineForDatabase = { state: 'offline', last_changed: serverTimestamp() };
+                const isOnlineForDatabase = { state: 'online', last_changed: serverTimestamp() };
+                
+                onValue(ref(db, '.info/connected'), (snapshot) => {
+                    if (snapshot.val() == false) return;
+                    onDisconnect(userStatusRef).set(isOfflineForDatabase).then(() => {
+                        set(userStatusRef, isOnlineForDatabase);
+                    });
+                });
+
+                showView('main-view');
+                initMainApp();
+            } else {
+                showView('profile-setup-view');
+            }
+        } else {
+            currentUser = null;
+            showView('auth-view');
+        }
+    });
+
+    document.getElementById('btn-logout').onclick = () => signOut(auth);
+
+    // --- 4. MAIN APP LOGIC ---
+    
+    // Navigation
+    const navItems = document.querySelectorAll('.nav-item');
+    const tabs = {
+        'tab-chats': document.getElementById('tab-chats'),
+        'tab-requests': document.getElementById('tab-requests'),
+        'tab-calls': document.getElementById('tab-calls')
+    };
+
+    navItems.forEach(item => {
+        item.onclick = () => {
+            // UI Update
+            navItems.forEach(n => n.classList.remove('active'));
+            item.classList.add('active');
+            Object.values(tabs).forEach(t => t.classList.add('hidden'));
+            tabs[item.dataset.target].classList.remove('hidden');
+        }
+    });
+
+    // Side Menu
+    const sideMenu = document.getElementById('side-menu');
+    const sideOverlay = document.getElementById('side-overlay');
+    
+    function toggleMenu(open) {
+        if(open) {
+            sideMenu.classList.add('open');
+            sideOverlay.classList.remove('hidden');
+            // Load My Profile Data
+            get(ref(db, 'users/' + currentUser.uid)).then(snap => {
+                const d = snap.val();
+                document.getElementById('menu-dp').src = d.dpUrl;
+                document.getElementById('menu-name').textContent = d.name;
+                document.getElementById('menu-id').textContent = '@' + d.userId;
+            });
+        } else {
+            sideMenu.classList.remove('open');
+            sideOverlay.classList.add('hidden');
+        }
+    }
+    document.getElementById('btn-menu').onclick = () => toggleMenu(true);
+    sideOverlay.onclick = () => toggleMenu(false);
+
+    function initMainApp() {
+        listenForContacts();
+        listenForRequests();
+        listenForCalls();
+        listenForCallLogs();
+    }
+
+    // --- 5. CONTACTS & REQUESTS ---
+    
+    // Add Friend UI
+    const modalAdd = document.getElementById('modal-add-friend');
+    document.getElementById('btn-add-friend').onclick = () => modalAdd.classList.remove('hidden');
+    document.getElementById('btn-cancel-search').onclick = () => modalAdd.classList.add('hidden');
+
+    document.getElementById('btn-confirm-search').onclick = async () => {
+        const targetId = document.getElementById('search-id-input').value.trim();
+        if(!targetId) return;
+
+        // Find user by uniqueId
+        const usersRef = ref(db, 'users');
+        const q = query(usersRef, orderByChild('userId'), equalTo(targetId));
+        const snap = await get(q);
+
+        if(snap.exists()) {
+            const targetUid = Object.keys(snap.val())[0];
+            if(targetUid === currentUser.uid) return alert("You can't add yourself.");
+            
+            // Send Request
+            const myProfile = (await get(ref(db, 'users/' + currentUser.uid))).val();
+            await set(ref(db, `requests/${targetUid}/${currentUser.uid}`), {
+                from: currentUser.uid,
+                name: myProfile.name,
+                dpUrl: myProfile.dpUrl,
+                timestamp: serverTimestamp()
+            });
+            alert("Request sent!");
+            modalAdd.classList.add('hidden');
+        } else {
+            alert("User not found.");
+        }
+    };
+
+    // Listen Requests
+    function listenForRequests() {
+        const reqRef = ref(db, `requests/${currentUser.uid}`);
+        onValue(reqRef, (snap) => {
+            const list = document.getElementById('tab-requests');
+            const badge = document.getElementById('req-badge');
+            list.innerHTML = '';
+            
+            if(!snap.exists()) {
+                list.innerHTML = '<div class="center" style="height:100%; color:var(--text-muted);">No pending requests.</div>';
+                badge.classList.add('hidden');
+                return;
+            }
+
+            const data = snap.val();
+            const count = Object.keys(data).length;
+            badge.textContent = count;
+            badge.classList.remove('hidden');
+
+            Object.entries(data).forEach(([uid, req]) => {
+                const div = document.createElement('div');
+                div.className = 'list-item';
+                div.innerHTML = `
+                    <img src="${req.dpUrl}" class="avatar">
+                    <div class="item-info">
+                        <div class="item-name">${req.name}</div>
+                        <div class="item-sub">Wants to connect</div>
+                    </div>
+                    <button class="icon-btn" style="color:var(--primary-color);" onclick="acceptRequest('${uid}')"><i class="ph-fill ph-check-circle"></i></button>
+                    <button class="icon-btn" style="color:var(--danger); margin-left:10px;" onclick="rejectRequest('${uid}')"><i class="ph-fill ph-x-circle"></i></button>
+                `;
+                list.appendChild(div);
+            });
+        });
+    }
+
+    // Global Functions for HTML onClick access
+    window.acceptRequest = async (targetUid) => {
+        // Add to my contacts and their contacts
+        await set(ref(db, `contacts/${currentUser.uid}/${targetUid}`), true);
+        await set(ref(db, `contacts/${targetUid}/${currentUser.uid}`), true);
+        await remove(ref(db, `requests/${currentUser.uid}/${targetUid}`));
+    };
+    window.rejectRequest = async (targetUid) => {
+        await remove(ref(db, `requests/${currentUser.uid}/${targetUid}`));
+    };
+
+    // Listen Contacts
+    function listenForContacts() {
+        const contactsRef = ref(db, `contacts/${currentUser.uid}`);
+        onValue(contactsRef, async (snap) => {
+            const list = document.getElementById('tab-chats');
+            list.innerHTML = '';
+
+            if(!snap.exists()) {
+                list.innerHTML = '<div class="center" style="height:100%; color:var(--text-muted);">No contacts yet.</div>';
+                return;
+            }
+
+            const contacts = Object.keys(snap.val());
+            
+            for (const uid of contacts) {
+                // Fetch details
+                const userSnap = await get(ref(db, 'users/' + uid));
+                const statusSnap = await get(ref(db, 'status/' + uid));
+                const userData = userSnap.val();
+                const status = statusSnap.val();
+                
+                // Get Unread Count
+                const chatId = getChatId(currentUser.uid, uid);
+                const unreadSnap = await get(ref(db, `unreadCounts/${currentUser.uid}/${chatId}`));
+                const unread = unreadSnap.exists() ? unreadSnap.val() : 0;
+
+                const isOnline = status && status.state === 'online';
+
+                const div = document.createElement('div');
+                div.className = 'list-item';
+                div.onclick = () => openChat(uid, userData);
+                div.innerHTML = `
+                    <div class="avatar-wrapper">
+                        <img src="${userData.dpUrl}" class="avatar" style="margin:0;">
+                        ${isOnline ? '<div class="online-dot"></div>' : ''}
+                    </div>
+                    <div class="item-info">
+                        <div class="item-name">${userData.name}</div>
+                        <div class="item-sub">${userData.bio}</div>
+                    </div>
+                    ${unread > 0 ? `<div class="nav-badge" style="position:static; margin-left:10px;">${unread}</div>` : ''}
+                `;
+                list.appendChild(div);
+            }
+        });
+    }
+
+    // --- 6. CHATTING LOGIC ---
+    
+    function getChatId(uid1, uid2) {
+        return uid1 < uid2 ? `${uid1}_${uid2}` : `${uid2}_${uid1}`;
+    }
+
+    const chatView = document.getElementById('chat-view');
+    const msgsArea = document.getElementById('chat-messages');
+    let messageListenerOff = null;
+
+    async function openChat(uid, userData) {
+        currentChatUser = userData;
+        currentChatId = getChatId(currentUser.uid, uid);
+        
+        // Setup UI
+        document.getElementById('chat-header-name').textContent = userData.name;
+        document.getElementById('chat-header-img').src = userData.dpUrl;
+        
+        // Check Status for Header
+        onValue(ref(db, 'status/' + uid), (s) => {
+            const st = s.val();
+            const txt = document.getElementById('chat-header-status');
+            txt.textContent = (st && st.state === 'online') ? 'Online' : 'Offline';
+            txt.style.color = (st && st.state === 'online') ? 'var(--primary-color)' : 'var(--text-muted)';
+        });
+
+        chatView.classList.add('active');
+        msgsArea.innerHTML = ''; // Clear previous
+
+        // Reset Unread
+        set(ref(db, `unreadCounts/${currentUser.uid}/${currentChatId}`), 0);
+
+        // Clear Chat Timestamp check
+        const clearedRef = ref(db, `userChats/${currentUser.uid}/${currentChatId}/clearedAt`);
+        const clearedSnap = await get(clearedRef);
+        const clearedAt = clearedSnap.exists() ? clearedSnap.val() : 0;
+
+        // Listen for messages
+        const msgsRef = query(ref(db, `messages/${currentChatId}`), orderByChild('timestamp'));
+        
+        // Detach old listener if exists (not implemented for simplicity, but good practice)
+        onChildAdded(msgsRef, (snap) => {
+            const msg = snap.val();
+            if(msg.timestamp > clearedAt) {
+                renderMessage(msg);
+            }
+        });
+
+        // Listen for typing
+        onValue(ref(db, `typing/${currentChatId}/${uid}`), (snap) => {
+             const ind = document.getElementById('typing-indicator');
+             ind.textContent = snap.val() ? `${userData.name} is typing...` : '';
+        });
+    }
+
+    function renderMessage(msg) {
+        const isMe = msg.sender === currentUser.uid;
+        const div = document.createElement('div');
+        div.className = `message ${isMe ? 'msg-me' : 'msg-other'}`;
+        div.textContent = msg.text;
+        msgsArea.appendChild(div);
+        msgsArea.scrollTop = msgsArea.scrollHeight;
+    }
+
+    // Send Message
+    document.getElementById('btn-send').onclick = sendMessage;
+    document.getElementById('msg-input').onkeydown = (e) => {
+        handleTyping();
+        if(e.key === 'Enter') sendMessage();
+    };
+
+    async function sendMessage() {
+        const input = document.getElementById('msg-input');
+        const text = input.value.trim();
+        if(!text) return;
+
+        input.value = '';
+        const msgData = {
+            sender: currentUser.uid,
+            text: text,
+            timestamp: serverTimestamp()
+        };
+        
+        await push(ref(db, `messages/${currentChatId}`), msgData);
+
+        // Increment unread for other user
+        const otherUid = currentChatUser.uid;
+        const countRef = ref(db, `unreadCounts/${otherUid}/${currentChatId}`);
+        const snap = await get(countRef);
+        let count = snap.exists() ? snap.val() : 0;
+        set(countRef, count + 1);
+    }
+
+    // Typing Indicator Logic
+    let typingTimeout;
+    function handleTyping() {
+        const typingRef = ref(db, `typing/${currentChatId}/${currentUser.uid}`);
+        set(typingRef, true);
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => set(typingRef, false), 3000);
+    }
+
+    // Close Chat
+    document.getElementById('btn-back-chat').onclick = () => {
+        chatView.classList.remove('active');
+        currentChatId = null;
+        currentChatUser = null;
+    };
+
+    // Clear Chat
+    document.getElementById('btn-clear-chat').onclick = () => {
+        if(confirm("Clear chat history?")) {
+             set(ref(db, `userChats/${currentUser.uid}/${currentChatId}/clearedAt`), serverTimestamp());
+             msgsArea.innerHTML = '';
+        }
+    };
+
+    // --- 7. WEBRTC CALLING LOGIC ---
+    
+    // Elements
+    const incomingScreen = document.getElementById('incoming-call-screen');
+    const callModal = document.getElementById('call-modal');
+    const localVideo = document.getElementById('local-video');
+    const remoteVideo = document.getElementById('remote-video');
+
+    // Buttons
+    document.getElementById('btn-video-call').onclick = () => startCall('video');
+    document.getElementById('btn-voice-call').onclick = () => startCall('voice');
+
+    async function startCall(type) {
+        if(!currentChatUser) return;
+        
+        // Generate Call ID
+        const callId = push(ref(db, 'calls')).key;
+        activeCallId = callId;
+
+        // Init UI
+        callModal.classList.remove('hidden');
+        if(type === 'voice') localVideo.classList.add('hidden'); // Simplified voice UI
+
+        // Get Local Stream
+        const constraints = { audio: true, video: type === 'video' };
+        localStream = await navigator.mediaDevices.getUserMedia(constraints);
+        localVideo.srcObject = localStream;
+
+        // Create Peer Connection
+        createPeerConnection();
+
+        // Add Tracks
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+        // Create Offer
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+
+        // Write to DB
+        const callData = {
+            caller: currentUser.uid,
+            callerName: (await get(ref(db, 'users/'+currentUser.uid))).val().name,
+            callee: currentChatUser.uid,
+            type: type,
+            offer: { type: offer.type, sdp: offer.sdp },
+            timestamp: serverTimestamp()
+        };
+        await set(ref(db, `calls/${callId}`), callData);
+
+        // Listen for Answer
+        onValue(ref(db, `calls/${callId}/answer`), (snap) => {
+            const data = snap.val();
+            if(data && !peerConnection.currentRemoteDescription) {
+                const answer = new RTCSessionDescription(data);
+                peerConnection.setRemoteDescription(answer);
+            }
+        });
+
+        // Listen for Remote Candidates
+        onChildAdded(ref(db, `calls/${callId}/calleeCandidates`), (snap) => {
+            if(snap.val()) peerConnection.addIceCandidate(new RTCIceCandidate(snap.val()));
+        });
+    }
+
+    function createPeerConnection() {
+        peerConnection = new RTCPeerConnection(rtcConfig);
+
+        peerConnection.onicecandidate = (event) => {
+            if(event.candidate && activeCallId) {
+                const collection = activeCallId && (currentUser.uid === currentChatUser.uid /* Logic flaw here fix below */);
+                // We need to know if we are caller or callee. 
+                // Simplified: If I initiated activeCallId, I write to callerCandidates?
+                // Actually, let's determine role based on logic flow.
+            }
+        };
+
+        // Redoing ICE Candidate logic for cleaner flow
+        peerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+                const path = isCaller ? 'callerCandidates' : 'calleeCandidates';
+                push(ref(db, `calls/${activeCallId}/${path}`), event.candidate.toJSON());
+            }
+        };
+
+        peerConnection.ontrack = (event) => {
+            remoteVideo.srcObject = event.streams[0];
+        };
+
+        peerConnection.onconnectionstatechange = () => {
+             if(peerConnection.connectionState === 'disconnected') endCall();
+        };
+    }
+
+    let isCaller = false; // State tracker
+
+    // Listener for Incoming Calls
+    function listenForCalls() {
+        const callsRef = query(ref(db, 'calls'), orderByChild('callee'), equalTo(currentUser.uid));
+        
+        onChildAdded(callsRef, (snap) => {
+            const data = snap.val();
+            // Check if call is fresh (within last 30 seconds)
+            if (Date.now() - data.timestamp > 30000) return; 
+            if (data.status === 'ended') return;
+
+            // Show Incoming UI
+            activeCallId = snap.key;
+            isCaller = false;
+            
+            document.getElementById('incoming-name').textContent = data.callerName;
+            document.getElementById('incoming-type').textContent = `Incoming ${data.type} Call...`;
+            
+            // Fetch Caller DP
+            get(ref(db, `users/${data.caller}`)).then(u => {
+                document.getElementById('incoming-dp').src = u.val().dpUrl;
+            });
+
+            incomingScreen.classList.remove('hidden');
+            playRingtone();
+
+            // Listen for remote hangup (deletion of call node or status update)
+            onValue(ref(db, `calls/${activeCallId}`), (callSnap) => {
+                if(!callSnap.exists() || callSnap.val().status === 'ended') {
+                    endCallCleanup(); // Remote hung up
+                }
+            });
+        });
+    }
+
+    // Accept Call
+    document.getElementById('btn-accept-call').onclick = async () => {
+        stopRingtone();
+        incomingScreen.classList.add('hidden');
+        callModal.classList.remove('hidden');
+
+        // Get Call Data
+        const callSnap = await get(ref(db, `calls/${activeCallId}`));
+        const callData = callSnap.val();
+        
+        // Get Media
+        const constraints = { audio: true, video: callData.type === 'video' };
+        if(callData.type === 'voice') localVideo.classList.add('hidden');
+
+        localStream = await navigator.mediaDevices.getUserMedia(constraints);
+        localVideo.srcObject = localStream;
+
+        createPeerConnection();
+
+        // Add Tracks
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+        // Set Remote Offer
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer));
+
+        // Create Answer
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+
+        // Send Answer
+        await update(ref(db, `calls/${activeCallId}`), { answer: { type: answer.type, sdp: answer.sdp } });
+
+        // Listen for Caller Candidates
+        onChildAdded(ref(db, `calls/${activeCallId}/callerCandidates`), (snap) => {
+            if(snap.val()) peerConnection.addIceCandidate(new RTCIceCandidate(snap.val()));
+        });
+    };
+
+    // Reject Call
+    document.getElementById('btn-reject-call').onclick = async () => {
+        stopRingtone();
+        await update(ref(db, `calls/${activeCallId}`), { status: 'ended' });
+        incomingScreen.classList.add('hidden');
+        activeCallId = null;
+        logCall("missed");
+    };
+
+    // End Call (Active)
+    document.getElementById('btn-end-call').onclick = endCall;
+
+    async function endCall() {
+        if(activeCallId) {
+            await update(ref(db, `calls/${activeCallId}`), { status: 'ended' });
+            logCall("ended");
+        }
+        endCallCleanup();
+    }
+
+    function endCallCleanup() {
+        if(localStream) localStream.getTracks().forEach(t => t.stop());
+        if(peerConnection) peerConnection.close();
+        
+        callModal.classList.add('hidden');
+        incomingScreen.classList.add('hidden');
+        activeCallId = null;
+        peerConnection = null;
+        localStream = null;
+        stopRingtone();
+    }
+
+    // Call Logging
+    async function logCall(status) {
+        // Simple log logic
+        const logData = {
+            type: status,
+            timestamp: serverTimestamp()
+        };
+        // Push to my logs
+        await push(ref(db, `callLogs/${currentUser.uid}`), logData);
+    }
+
+    function listenForCallLogs() {
+        const logRef = query(ref(db, `callLogs/${currentUser.uid}`), orderByChild('timestamp'));
+        onChildAdded(logRef, (snap) => {
+            const data = snap.val();
+            const list = document.getElementById('tab-calls');
+            // Remove 'No recent calls' text if present
+            if(list.innerText.includes('No recent')) list.innerHTML = '';
+            
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            div.innerHTML = `
+                <div class="icon-btn" style="background:#333; width:45px; height:45px; border-radius:50%; justify-content:center; margin-right:12px;">
+                    <i class="ph-fill ph-phone-call"></i>
+                </div>
+                <div class="item-info">
+                    <div class="item-name">${data.type === 'missed' ? 'Missed Call' : 'Call Ended'}</div>
+                    <div class="item-sub">${new Date(data.timestamp).toLocaleTimeString()}</div>
+                </div>
+            `;
+            list.prepend(div); // Newest first
+        });
+    }
+
+    // --- 8. TONE.JS RINGTONE ---
+    async function playRingtone() {
+        await Tone.start();
+        const synth = new Tone.Synth().toDestination();
+        const pattern = new Tone.Pattern((time, note) => {
+            synth.triggerAttackRelease(note, 0.1);
+        }, ["C4", "E4", "G4", "C5"], "upDown");
+        
+        pattern.interval = "8n";
+        pattern.start(0);
+        Tone.Transport.start();
+        ringLoop = pattern;
+    }
+
+    function stopRingtone() {
+        Tone.Transport.stop();
+        if(ringLoop) {
+            ringLoop.stop();
+            ringLoop.dispose();
+            ringLoop = null;
+        }
+    }
+
+    // --- 9. UI EXTRAS ---
+    
+    // Draggable Local Video
+    const dragItem = document.getElementById('local-video');
+    let active = false;
+    let currentX;
+    let currentY;
+    let initialX;
+    let initialY;
+    let xOffset = 0;
+    let yOffset = 0;
+
+    dragItem.addEventListener("touchstart", dragStart, false);
+    dragItem.addEventListener("touchend", dragEnd, false);
+    dragItem.addEventListener("touchmove", drag, false);
+    dragItem.addEventListener("mousedown", dragStart, false);
+    dragItem.addEventListener("mouseup", dragEnd, false);
+    dragItem.addEventListener("mousemove", drag, false);
+
+    function dragStart(e) {
+        if (e.type === "touchstart") {
+            initialX = e.touches[0].clientX - xOffset;
+            initialY = e.touches[0].clientY - yOffset;
+        } else {
+            initialX = e.clientX - xOffset;
+            initialY = e.clientY - yOffset;
+        }
+        if (e.target === dragItem) active = true;
+    }
+
+    function dragEnd(e) {
+        initialX = currentX;
+        initialY = currentY;
+        active = false;
+    }
+
+    function drag(e) {
+        if (active) {
+            e.preventDefault();
+            if (e.type === "touchmove") {
+                currentX = e.touches[0].clientX - initialX;
+                currentY = e.touches[0].clientY - initialY;
+            } else {
+                currentX = e.clientX - initialX;
+                currentY = e.clientY - initialY;
+            }
+            xOffset = currentX;
+            yOffset = currentY;
+            setTranslate(currentX, currentY, dragItem);
+        }
+    }
+
+    function setTranslate(xPos, yPos, el) {
+        el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
+    }
+
+    // Mute/Cam Toggles
+    let isMuted = false;
+    let isCamOff = false;
+    document.getElementById('btn-toggle-mic').onclick = function() {
+        if(localStream) {
+            isMuted = !isMuted;
+            localStream.getAudioTracks()[0].enabled = !isMuted;
+            this.style.background = isMuted ? 'var(--danger)' : '#444';
+            this.innerHTML = isMuted ? '<i class="ph-fill ph-microphone-slash"></i>' : '<i class="ph-fill ph-microphone"></i>';
+        }
+    }
+    document.getElementById('btn-toggle-cam').onclick = function() {
+        if(localStream) {
+            isCamOff = !isCamOff;
+            localStream.getVideoTracks()[0].enabled = !isCamOff;
+            this.style.background = isCamOff ? 'var(--danger)' : '#444';
+            this.innerHTML = isCamOff ? '<i class="ph-fill ph-video-camera-slash"></i>' : '<i class="ph-fill ph-video-camera"></i>';
+        }
+    }
+
+</script>
+</body>
+</html>
